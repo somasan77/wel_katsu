@@ -1477,19 +1477,28 @@
             };
 
             document.getElementById('btn-save-firebase-config').onclick = () => {
-                const raw = document.getElementById('input-firebase-config').value.trim();
+                let raw = document.getElementById('input-firebase-config').value.trim();
                 if (!raw) {
                     localStorage.removeItem('welkatsu_firebase_config');
                     showToast('Firebase設定をクリアしました', 'info');
                     return;
                 }
                 try {
-                    JSON.parse(raw);
-                    localStorage.setItem('welkatsu_firebase_config', raw);
+                    // JSオブジェクト形式のコピペ（const firebaseConfig = {...};）をJSONに自動整形
+                    const match = raw.match(/\{[\s\S]*\}/);
+                    if (match) raw = match[0];
+                    const jsonStr = raw
+                        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                        .replace(/'/g, '"')
+                        .replace(/,\s*}/g, '}');
+                    const parsed = JSON.parse(jsonStr);
+                    const formatted = JSON.stringify(parsed);
+                    localStorage.setItem('welkatsu_firebase_config', formatted);
+                    document.getElementById('input-firebase-config').value = formatted;
                     showToast('Firebase設定を保存しました。再読み込みします...', 'success');
                     setTimeout(() => location.reload(), 800);
                 } catch {
-                    showToast('JSONの形式が正しくありません', 'error');
+                    showToast('設定の読み取りに失敗しました。{ ... } の形式を確認してください', 'error');
                 }
             };
 
