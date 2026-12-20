@@ -822,7 +822,7 @@
             }
         }
 
-        // AIレシート画像解析
+        // AIレシート画像解析（リスト＆マスタ照合＋略称の正式商品名復元）
         async function analyzeReceiptWithAI() {
             if (!receiptBase64) {
                 showToast('レシート画像を選択してください', 'error');
@@ -838,9 +838,24 @@
             btnAnalyze.disabled = true;
 
             try {
+                // 今月の買い物リストと商品マスタをAI照合用に整形
+                const monthItems = appState.items
+                    .filter(i => getItemMonth(i) === activeMonth)
+                    .map(i => ({ id: i.id, name: i.name, price: i.price }));
+                const masterList = appState.master.map(m => ({ name: m.name, price: m.price }));
+
                 const prompt = `このドラッグストア（ウエルシア等）のレシート画像から、購入された商品の一覧を抽出してください。
-各商品について「商品名」「1点あたりの税込単価（円・整数）」「数量（整数）」をJSON配列で返してください。
-合計金額、小計、消費税、ポイント利用、お釣り、レジ袋などの行は除外し、純粋な商品のみを抽出してください。`;
+合計金額、小計、消費税、ポイント利用、割引・値引きのみの行、お釣り、レジ袋などは除外し、純粋な商品のみを抽出してください。
+
+【照合ルール】
+1. 以下の「今月の買い物リスト」や「商品マスタ」に該当する商品があれば、その正確な商品名（normalizedName）とID（matchedListItemId）またはマスタ名（matchedMasterName）を紐付けてください。レシートの略称や半角カナでも同一商品と判断できれば紐付けてください。
+2. リストにもマスタにもない新規商品は、レシートの略称から日本のドラッグストアで販売されている一般的な分かりやすい正式商品名（日本語・全角）を推測して normalizedName に入れてください（例: ｱﾀｯｸZEROﾂﾒｶｴ → アタックZERO 詰め替え）。
+
+【今月の買い物リスト】
+${JSON.stringify(monthItems)}
+
+【商品マスタ】
+${JSON.stringify(masterList)}`;
 
                 const payload = {
                     contents: [{
@@ -862,11 +877,14 @@
                             items: {
                                 type: "OBJECT",
                                 properties: {
-                                    name: { type: "STRING", description: "レシート記載の商品名" },
-                                    unitPriceYen: { type: "INTEGER", description: "税込単価（円）" },
+                                    receiptName: { type: "STRING", description: "レシート印字そのままの商品名" },
+                                    normalizedName: { type: "STRING", description: "照合済み、または略称から復元した分かりやすい正式商品名" },
+                                    matchedListItemId: { type: "STRING", description: "一致した買い物リストのid（一致なしは空文字）" },
+                                    matchedMasterName: { type: "STRING", description: "一致した商品マスタのname（一致なしは空文字）" },
+                                    unitPriceYen: { type: "INTEGER", description: "1点あたりの税込単価（円）" },
                                     qty: { type: "INTEGER", description: "購入数量" }
                                 },
-                                required: ["name", "unitPriceYen", "qty"]
+                                required: ["receiptName", "normalizedName", "unitPriceYen", "qty"]
                             }
                         }
                     }
@@ -882,23 +900,22 @@
                     return;
                 }
 
-                // 現在の買い物リストやマスタと簡易照合
                 parsedReceiptItems = extracted.map((item, idx) => {
-                    const matchedList = appState.items.find(i =>
-                        i.name.includes(item.name.slice(0, 4)) || item.name.includes(i.name.slice(0, 4))
-                    );
-                    const matchedMaster = appState.master.find(m =>
-                        m.name.includes(item.name.slice(0, 4)) || item.name.includes(m.name.slice(0, 4))
-                    );
+                    const matchedList = item.matchedListItemId
+                        ? appState.items.find(i => i.id === item.matchedListItemId)
+                        : null;
+                    const matchedMaster = item.matchedMasterName
+                        ? appState.master.find(m => m.name === item.matchedMasterName)
+                        : appState.master.find(m => m.name === item.normalizedName);
                     const prevPrice = matchedList ? matchedList.price : (matchedMaster ? matchedMaster.price : null);
 
                     return {
                         id: idx,
-                        receiptName: item.name,
+                        receiptName: item.receiptName,
                         actualPrice: item.unitPriceYen,
                         qty: item.qty || 1,
                         matchedItemId: matchedList ? matchedList.id : null,
-                        matchedName: matchedList ? matchedList.name : (matchedMaster ? matchedMaster.name : item.name),
+                        matchedName: matchedList ? matchedList.name : (matchedMaster ? matchedMaster.name : item.normalizedName),
                         matchedJan: matchedList ? matchedList.jan : (matchedMaster ? matchedMaster.jan : ''),
                         prevPrice: prevPrice,
                         apply: true
@@ -907,10 +924,10 @@
 
                 renderReceiptResults();
                 resultArea.classList.remove('hidden');
-                showToast(`${parsedReceiptItems.length}件の商品を読み取りました`, 'success');
+                showToast(`${parsedReceiptItems.length}件の商品を読み取り・照合しました`, 'success');
             } catch (err) {
                 console.error(err);
-                showToast('レシート解析に失敗しました', 'error');
+                showToast(err.message || 'レシート解析に失敗しました', 'error');
             } finally {
                 loadingEl.classList.add('hidden');
                 btnAnalyze.disabled = false;
@@ -918,6 +935,7 @@
         }
 
         // ==========================================
+
         // 5. レンダリング関数
         // ==========================================
         function renderAll() {
@@ -1173,19 +1191,22 @@
             parsedReceiptItems.forEach((item, idx) => {
                 const diff = item.prevPrice !== null ? item.actualPrice - item.prevPrice : null;
                 const diffHtml = diff === null
-                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">新規マスタ</span>`
+                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">新規マスタ</span>`
                     : diff === 0
-                        ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">差額なし</span>`
-                        : `<span class="text-[10px] px-1.5 py-0.5 rounded ${diff > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'} font-bold">${diff > 0 ? '+' : ''}¥${diff}</span>`;
+                        ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">差額なし</span>`
+                        : `<span class="text-[10px] px-1.5 py-0.5 rounded ${diff > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'} font-bold shrink-0">${diff > 0 ? '+' : ''}¥${diff}</span>`;
 
                 const row = document.createElement('div');
                 row.className = 'p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2';
                 row.innerHTML = `
                     <div class="flex items-start justify-between gap-2">
-                        <label class="flex items-center gap-2 cursor-pointer flex-1">
-                            <input type="checkbox" class="receipt-check w-4 h-4 accent-welcia-600 rounded" ${item.apply ? 'checked' : ''}>
-                            <span class="text-xs font-bold text-slate-800">${escapeHtml(item.matchedName)}</span>
-                        </label>
+                        <div class="flex items-start gap-2 flex-1 min-w-0">
+                            <input type="checkbox" class="receipt-check mt-1 w-4 h-4 accent-welcia-600 rounded shrink-0" ${item.apply ? 'checked' : ''}>
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <input type="text" class="receipt-name-input w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-welcia-500" value="${escapeHtml(item.matchedName)}">
+                                <div class="text-[10px] text-slate-400 truncate">レシート表記: ${escapeHtml(item.receiptName)}</div>
+                            </div>
+                        </div>
                         ${diffHtml}
                     </div>
                     <div class="flex items-center justify-between gap-2 pl-6">
@@ -1201,6 +1222,9 @@
                 row.querySelector('.receipt-check').onchange = (e) => {
                     parsedReceiptItems[idx].apply = e.target.checked;
                 };
+                row.querySelector('.receipt-name-input').onchange = (e) => {
+                    parsedReceiptItems[idx].matchedName = e.target.value.trim() || item.receiptName;
+                };
                 row.querySelector('.receipt-price-input').onchange = (e) => {
                     parsedReceiptItems[idx].actualPrice = Math.max(1, parseInt(e.target.value, 10) || 0);
                 };
@@ -1209,6 +1233,7 @@
         }
 
         // ==========================================
+
         // 6. 自動振り分け（7,500円以内に最適化）
         // ==========================================
         function autoDistributeItems() {
