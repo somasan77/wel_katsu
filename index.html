@@ -1165,22 +1165,22 @@ ${JSON.stringify(masterList)}`;
                         `<option value="${l.id}" ${l.id === item.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`
                     ).join('');
 
-                // 買うものリスト（全体）のとき、右側にユーザー別クーポン所持チェック欄を表示
-                const couponCheckboxesHtml = isAll ? `
-                    <div class="flex flex-col items-end gap-1 shrink-0 pl-2 border-l border-slate-100">
-                        <span class="text-[9px] font-bold text-amber-600 flex items-center gap-0.5">
-                            <i data-lucide="ticket" class="w-2.5 h-2.5"></i>クーポン
+                // 買うものリスト（全体）のとき、クーポン所持チェック欄を専用行で表示
+                const couponRowHtml = isAll ? `
+                    <div class="mt-2.5 px-2.5 py-2 rounded-xl bg-amber-50/70 border border-amber-100 flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-[11px] font-bold text-amber-700 flex items-center gap-1 shrink-0">
+                            <i data-lucide="ticket" class="w-3.5 h-3.5"></i>クーポン所持
                         </span>
-                        <div class="flex flex-wrap justify-end gap-1 max-w-[130px]">
+                        <div class="flex items-center gap-1.5 flex-wrap">
                             ${appState.lists.map(u => {
                                 const hasCoupon = item.couponUsers.includes(u.id);
                                 return `
-                                    <label class="coupon-toggle inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer transition ${
+                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer select-none transition active:scale-95 ${
                                         hasCoupon
-                                            ? 'bg-amber-100 border-amber-400 text-amber-800'
-                                            : 'bg-slate-50 border-slate-200 text-slate-400'
+                                            ? 'bg-amber-500 border-amber-500 text-white shadow-xs'
+                                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                                     }">
-                                        <input type="checkbox" data-uid="${u.id}" class="coupon-checkbox hidden" ${hasCoupon ? 'checked' : ''}>
+                                        <input type="checkbox" data-uid="${u.id}" class="coupon-checkbox w-3.5 h-3.5 accent-amber-600 rounded" ${hasCoupon ? 'checked' : ''}>
                                         <span>${escapeHtml(u.name)}</span>
                                     </label>
                                 `;
@@ -1198,18 +1198,18 @@ ${JSON.stringify(masterList)}`;
                         </button>
                         <div class="flex-1 min-w-0">
                             <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <h4 class="font-bold text-sm text-slate-800 leading-snug ${item.checked ? 'line-through text-slate-400' : ''}">${escapeHtml(item.name)}</h4>
-                                    <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
-                                        <span class="font-bold text-welcia-700">¥${subtotal.toLocaleString()}</span>
-                                        <span>(単価 ¥${item.price.toLocaleString()})</span>
-                                    </div>
-                                </div>
-                                ${couponCheckboxesHtml}
+                                <h4 class="font-bold text-sm text-slate-800 leading-snug ${item.checked ? 'line-through text-slate-400' : ''}">${escapeHtml(item.name)}</h4>
+                                <span class="font-bold text-sm text-welcia-700 shrink-0">¥${subtotal.toLocaleString()}</span>
+                            </div>
+                            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
+                                <span>単価 ¥${item.price.toLocaleString()}</span>
+                                ${item.jan ? `<span class="font-mono">JAN: ${escapeHtml(item.jan)}</span>` : ''}
                             </div>
 
+                            ${couponRowHtml}
+
                             <!-- 操作バー -->
-                            <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                            <div class="flex items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-100">
                                 <div class="flex items-center gap-1.5">
                                     <button class="btn-qty-minus w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold active:scale-95">-</button>
                                     <span class="w-6 text-center text-xs font-bold text-slate-800">${item.qty}</span>
@@ -1822,3 +1822,4 @@ ${JSON.stringify(masterList)}`;
 </body>
 </html>
 ```
+わ
