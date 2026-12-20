@@ -186,6 +186,23 @@
         <!-- タブ2: 商品マスタ（よく買う商品）          -->
         <!-- ========================================== -->
         <section id="view-master" class="hidden space-y-3 fade-in">
+            <!-- ユーザーマスタ（アカウント管理） -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5">
+                <h2 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                    <i data-lucide="user-cog" class="w-4 h-4 text-welcia-600"></i>
+                    <span>ユーザーマスタ（アカウント管理）</span>
+                </h2>
+                <div class="flex gap-2">
+                    <input type="text" id="input-new-user-name" placeholder="新しいユーザー名（例：パパ、ママ）" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                    <button id="btn-add-user-master" class="px-3.5 py-2 bg-welcia-600 hover:bg-welcia-700 active:scale-95 text-white text-xs font-bold rounded-xl transition shrink-0">
+                        追加
+                    </button>
+                </div>
+                <div id="user-master-container" class="space-y-1.5">
+                    <!-- JSで動的生成 -->
+                </div>
+            </div>
+
             <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
                 <h2 class="font-bold text-slate-800 text-sm mb-2 flex items-center gap-1.5">
                     <i data-lucide="database" class="w-4 h-4 text-welcia-600"></i>
@@ -507,7 +524,8 @@
         };
 
         let currentRoomId = generateRoomId();
-        let activeListId = 'list-a';
+        let activeListId = 'all'; // 'all' = 買うものリスト（全体）
+
         let activeTab = 'shopping';
         let activeMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
 
@@ -697,9 +715,10 @@
                         items: Array.isArray(data.items) ? data.items : [],
                         master: Array.isArray(data.master) ? data.master : []
                     };
-                    if (!appState.lists.some(l => l.id === activeListId)) {
-                        activeListId = appState.lists[0].id;
+                    if (activeListId !== 'all' && !appState.lists.some(l => l.id === activeListId)) {
+                        activeListId = 'all';
                     }
+
                     updateSyncUI(true, '接続済み');
                     renderAll();
                 } else {
@@ -944,8 +963,67 @@ ${JSON.stringify(masterList)}`;
             renderListTabs();
             renderDashboard();
             renderShoppingItems();
+            renderUserMaster();
             renderMasterItems();
             lucide.createIcons();
+        }
+
+        function renderUserMaster() {
+            const container = document.getElementById('user-master-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            appState.lists.forEach(user => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 rounded-xl border border-slate-200';
+                row.innerHTML = `
+                    <span class="text-xs font-bold text-slate-700 truncate">${escapeHtml(user.name)}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="btn-rename-user p-1.5 text-slate-400 hover:text-welcia-600 rounded-lg transition" title="名前を変更">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button class="btn-remove-user p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="削除">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                row.querySelector('.btn-rename-user').onclick = async () => {
+                    const newName = await showDialog({
+                        title: 'ユーザー名を変更',
+                        message: '新しいユーザー名を入力してください',
+                        showInput: true,
+                        defaultValue: user.name,
+                        okText: '変更する'
+                    });
+                    if (newName) {
+                        user.name = newName;
+                        saveStateToCloud();
+                    }
+                };
+                row.querySelector('.btn-remove-user').onclick = async () => {
+                    if (appState.lists.length <= 1) {
+                        showToast('最後のユーザーは削除できません', 'error');
+                        return;
+                    }
+                    const ok = await showDialog({
+                        title: 'ユーザーを削除',
+                        message: `「${user.name}」を削除しますか？（割り当て済みの商品は未振り分けに戻ります）`,
+                        okText: '削除する'
+                    });
+                    if (ok) {
+                        appState.lists = appState.lists.filter(u => u.id !== user.id);
+                        appState.items.forEach(i => {
+                            if (i.listId === user.id) i.listId = '';
+                            if (Array.isArray(i.couponUsers)) {
+                                i.couponUsers = i.couponUsers.filter(uid => uid !== user.id);
+                            }
+                        });
+                        if (activeListId === user.id) activeListId = 'all';
+                        saveStateToCloud();
+                    }
+                };
+                container.appendChild(row);
+            });
         }
 
         function renderListTabs() {
@@ -954,6 +1032,29 @@ ${JSON.stringify(masterList)}`;
             container.innerHTML = '';
             selectEl.innerHTML = '';
 
+            // 1. 先頭に固定で「買うものリスト（全体）」タブを配置
+            const allBtn = document.createElement('button');
+            const isAllActive = activeListId === 'all';
+            allBtn.className = `shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
+                isAllActive
+                    ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`;
+            allBtn.innerHTML = `<i data-lucide="list-checks" class="w-3.5 h-3.5"></i><span>買うものリスト</span>`;
+            allBtn.onclick = () => {
+                activeListId = 'all';
+                renderAll();
+            };
+            container.appendChild(allBtn);
+
+            // 追加モーダル用「未振り分け（買うものリスト）」選択肢
+            const optNone = document.createElement('option');
+            optNone.value = '';
+            optNone.textContent = '買うものリスト（未振り分け）';
+            if (isAllActive) optNone.selected = true;
+            selectEl.appendChild(optNone);
+
+            // 2. 各ユーザータブ
             appState.lists.forEach(list => {
                 const listItems = appState.items.filter(i => i.listId === list.id && getItemMonth(i) === activeMonth);
                 const total = listItems.reduce((sum, i) => sum + (i.price * i.qty), 0);
@@ -976,7 +1077,6 @@ ${JSON.stringify(masterList)}`;
                 };
                 container.appendChild(btn);
 
-                // 追加モーダル用の選択肢
                 const opt = document.createElement('option');
                 opt.value = list.id;
                 opt.textContent = list.name;
@@ -986,16 +1086,28 @@ ${JSON.stringify(masterList)}`;
         }
 
         function renderDashboard() {
-            const currentList = appState.lists.find(l => l.id === activeListId) || appState.lists[0];
-            if (!currentList) return;
+            const isAll = activeListId === 'all';
+            const editBtn = document.getElementById('btn-edit-list-name');
+            const delBtn = document.getElementById('btn-delete-list');
 
-            document.getElementById('current-list-title').textContent = currentList.name;
+            if (editBtn) editBtn.classList.toggle('hidden', isAll);
+            if (delBtn) delBtn.classList.toggle('hidden', isAll);
 
-            const items = appState.items.filter(i => i.listId === currentList.id && getItemMonth(i) === activeMonth);
+            const items = isAll
+                ? appState.items.filter(i => getItemMonth(i) === activeMonth)
+                : appState.items.filter(i => i.listId === activeListId && getItemMonth(i) === activeMonth);
+
+            const limitYen = isAll ? MAX_YEN * Math.max(1, appState.lists.length) : MAX_YEN;
+            const currentList = appState.lists.find(l => l.id === activeListId);
+
+            document.getElementById('current-list-title').textContent = isAll
+                ? `買うものリスト（全体・${appState.lists.length}名枠）`
+                : (currentList ? currentList.name : '');
+
             const totalYen = items.reduce((sum, i) => sum + (i.price * i.qty), 0);
             const neededPt = Math.ceil(totalYen / 1.5);
             const savings = totalYen - neededPt;
-            const percent = Math.min(100, Math.round((totalYen / MAX_YEN) * 100));
+            const percent = Math.min(100, Math.round((totalYen / limitYen) * 100));
 
             document.getElementById('dash-total-yen').textContent = `¥${totalYen.toLocaleString()}`;
             document.getElementById('dash-total-pt').textContent = neededPt.toLocaleString();
@@ -1005,27 +1117,30 @@ ${JSON.stringify(masterList)}`;
             const statusMsg = document.getElementById('dash-status-msg');
             bar.style.width = `${percent}%`;
 
-            if (totalYen > MAX_YEN) {
-                const over = totalYen - MAX_YEN;
+            if (totalYen > limitYen) {
+                const over = totalYen - limitYen;
                 bar.className = 'h-full bg-rose-500 rounded-full transition-all duration-300';
                 statusMsg.className = 'text-xs font-bold flex items-center justify-between text-rose-600';
-                statusMsg.innerHTML = `<span>⚠️ ¥${over.toLocaleString()} オーバー（別リストへ移動してください）</span><span>${Math.round((totalYen / MAX_YEN) * 100)}%</span>`;
-            } else if (totalYen >= MAX_YEN * 0.85) {
-                const remain = MAX_YEN - totalYen;
+                statusMsg.innerHTML = `<span>⚠️ ¥${over.toLocaleString()} オーバー（上限 ¥${limitYen.toLocaleString()}）</span><span>${Math.round((totalYen / limitYen) * 100)}%</span>`;
+            } else if (totalYen >= limitYen * 0.85) {
+                const remain = limitYen - totalYen;
                 bar.className = 'h-full bg-amber-400 rounded-full transition-all duration-300';
                 statusMsg.className = 'text-xs font-bold flex items-center justify-between text-amber-700';
                 statusMsg.innerHTML = `<span>あと ¥${remain.toLocaleString()} 購入可能（上限間近！）</span><span>${percent}%</span>`;
             } else {
-                const remain = MAX_YEN - totalYen;
+                const remain = limitYen - totalYen;
                 bar.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
                 statusMsg.className = 'text-xs font-semibold flex items-center justify-between text-emerald-700';
-                statusMsg.innerHTML = `<span>あと ¥${remain.toLocaleString()} 購入可能</span><span>${percent}%</span>`;
+                statusMsg.innerHTML = `<span>あと ¥${remain.toLocaleString()} 購入可能（上限 ¥${limitYen.toLocaleString()}）</span><span>${percent}%</span>`;
             }
         }
 
         function renderShoppingItems() {
             const container = document.getElementById('shopping-items-container');
-            const items = appState.items.filter(i => i.listId === activeListId && getItemMonth(i) === activeMonth);
+            const isAll = activeListId === 'all';
+            const items = isAll
+                ? appState.items.filter(i => getItemMonth(i) === activeMonth)
+                : appState.items.filter(i => i.listId === activeListId && getItemMonth(i) === activeMonth);
 
             if (items.length === 0) {
                 container.innerHTML = `
@@ -1040,16 +1155,42 @@ ${JSON.stringify(masterList)}`;
 
             container.innerHTML = '';
             items.forEach(item => {
+                if (!Array.isArray(item.couponUsers)) item.couponUsers = [];
                 const subtotal = item.price * item.qty;
                 const card = document.createElement('div');
                 card.className = `bg-white rounded-2xl p-3.5 shadow-sm border transition ${item.checked ? 'border-emerald-200 bg-emerald-50/30 opacity-75' : 'border-slate-100'}`;
 
-                const listOptions = appState.lists.map(l =>
-                    `<option value="${l.id}" ${l.id === item.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`
-                ).join('');
+                const listOptions = `<option value="" ${!item.listId ? 'selected' : ''}>未振り分け</option>` +
+                    appState.lists.map(l =>
+                        `<option value="${l.id}" ${l.id === item.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`
+                    ).join('');
+
+                // 買うものリスト（全体）のとき、右側にユーザー別クーポン所持チェック欄を表示
+                const couponCheckboxesHtml = isAll ? `
+                    <div class="flex flex-col items-end gap-1 shrink-0 pl-2 border-l border-slate-100">
+                        <span class="text-[9px] font-bold text-amber-600 flex items-center gap-0.5">
+                            <i data-lucide="ticket" class="w-2.5 h-2.5"></i>クーポン
+                        </span>
+                        <div class="flex flex-wrap justify-end gap-1 max-w-[130px]">
+                            ${appState.lists.map(u => {
+                                const hasCoupon = item.couponUsers.includes(u.id);
+                                return `
+                                    <label class="coupon-toggle inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer transition ${
+                                        hasCoupon
+                                            ? 'bg-amber-100 border-amber-400 text-amber-800'
+                                            : 'bg-slate-50 border-slate-200 text-slate-400'
+                                    }">
+                                        <input type="checkbox" data-uid="${u.id}" class="coupon-checkbox hidden" ${hasCoupon ? 'checked' : ''}>
+                                        <span>${escapeHtml(u.name)}</span>
+                                    </label>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                ` : '';
 
                 card.innerHTML = `
-                    <div class="flex items-start gap-3">
+                    <div class="flex items-start gap-2.5">
                         <button class="btn-toggle-check mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
                             item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white'
                         }">
@@ -1057,12 +1198,14 @@ ${JSON.stringify(masterList)}`;
                         </button>
                         <div class="flex-1 min-w-0">
                             <div class="flex items-start justify-between gap-2">
-                                <h4 class="font-bold text-sm text-slate-800 leading-snug ${item.checked ? 'line-through text-slate-400' : ''}">${escapeHtml(item.name)}</h4>
-                                <span class="font-bold text-sm text-welcia-700 shrink-0">¥${subtotal.toLocaleString()}</span>
-                            </div>
-                            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
-                                <span>単価 ¥${item.price.toLocaleString()}</span>
-                                ${item.jan ? `<span class="font-mono">JAN: ${escapeHtml(item.jan)}</span>` : ''}
+                                <div class="min-w-0">
+                                    <h4 class="font-bold text-sm text-slate-800 leading-snug ${item.checked ? 'line-through text-slate-400' : ''}">${escapeHtml(item.name)}</h4>
+                                    <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
+                                        <span class="font-bold text-welcia-700">¥${subtotal.toLocaleString()}</span>
+                                        <span>(単価 ¥${item.price.toLocaleString()})</span>
+                                    </div>
+                                </div>
+                                ${couponCheckboxesHtml}
                             </div>
 
                             <!-- 操作バー -->
@@ -1103,12 +1246,23 @@ ${JSON.stringify(masterList)}`;
                 card.querySelector('.select-move-list').onchange = (e) => {
                     item.listId = e.target.value;
                     saveStateToCloud();
-                    showToast('別リストへ移動しました', 'info');
+                    showToast('担当ユーザーを変更しました', 'info');
                 };
                 card.querySelector('.btn-delete-item').onclick = () => {
                     appState.items = appState.items.filter(i => i.id !== item.id);
                     saveStateToCloud();
                 };
+                card.querySelectorAll('.coupon-checkbox').forEach(cb => {
+                    cb.onchange = (e) => {
+                        const uid = e.target.dataset.uid;
+                        if (e.target.checked) {
+                            if (!item.couponUsers.includes(uid)) item.couponUsers.push(uid);
+                        } else {
+                            item.couponUsers = item.couponUsers.filter(id => id !== uid);
+                        }
+                        saveStateToCloud();
+                    };
+                });
 
                 container.appendChild(card);
             });
@@ -1157,17 +1311,19 @@ ${JSON.stringify(masterList)}`;
                 row.querySelector('.btn-add-from-master').onclick = () => {
                     appState.items.push({
                         id: generateId('item'),
-                        listId: activeListId,
+                        listId: activeListId === 'all' ? '' : activeListId,
                         month: activeMonth,
                         jan: m.jan || '',
                         name: m.name,
                         price: m.price,
                         qty: 1,
-                        checked: false
+                        checked: false,
+                        couponUsers: []
                     });
                     saveStateToCloud();
-                    showToast(`「${m.name}」を${activeMonth}に追加しました`, 'success');
+                    showToast(`「${m.name}」を買うものリストに追加しました`, 'success');
                 };
+
                 row.querySelector('.btn-delete-master').onclick = async () => {
                     const ok = await showDialog({
                         title: 'マスタから削除',
@@ -1243,41 +1399,73 @@ ${JSON.stringify(masterList)}`;
                 return;
             }
 
-            // 金額の大きい順にソート（First-Fit Decreasing）
-            const sorted = [...monthItems].sort((a, b) => (b.price * b.qty) - (a.price * a.qty));
+            // 優先順位:
+            // 1. クーポン所持者が限定されている商品（所持人数が少ない順）
+            // 2. クーポンなし商品
+            // 同一優先度内は合計金額の大きい順（First-Fit Decreasing）
+            const sorted = [...monthItems].sort((a, b) => {
+                const aCoupons = Array.isArray(a.couponUsers) ? a.couponUsers.length : 0;
+                const bCoupons = Array.isArray(b.couponUsers) ? b.couponUsers.length : 0;
+                const aHas = aCoupons > 0 ? 1 : 0;
+                const bHas = bCoupons > 0 ? 1 : 0;
+                if (aHas !== bHas) return bHas - aHas;
+                if (aHas && aCoupons !== bCoupons) return aCoupons - bCoupons;
+                return (b.price * b.qty) - (a.price * a.qty);
+            });
 
             const bins = appState.lists.map(l => ({ listId: l.id, total: 0 }));
-
-            const labelLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            let overflowCount = 0;
 
             sorted.forEach(item => {
                 const cost = item.price * item.qty;
+                const couponUsers = Array.isArray(item.couponUsers) ? item.couponUsers : [];
                 let placed = false;
 
-                for (const bin of bins) {
-                    if (bin.total + cost <= MAX_YEN) {
-                        item.listId = bin.listId;
-                        bin.total += cost;
-                        placed = true;
-                        break;
+                // 1. クーポン所持者の空き枠を最優先で探索
+                if (couponUsers.length > 0) {
+                    const preferredBins = bins
+                        .filter(b => couponUsers.includes(b.listId))
+                        .sort((a, b) => a.total - b.total);
+                    for (const bin of preferredBins) {
+                        if (bin.total + cost <= MAX_YEN) {
+                            item.listId = bin.listId;
+                            bin.total += cost;
+                            placed = true;
+                            break;
+                        }
                     }
                 }
 
-                // どのリストにも入らない場合は新しいリストを自動作成
+                // 2. 所持者に入らない、またはクーポンなしの場合は全ユーザーの空き枠へ
                 if (!placed) {
-                    const nextLetter = labelLetters[appState.lists.length] || (appState.lists.length + 1);
-                    const newList = { id: generateId('list'), name: `リスト${nextLetter}` };
-                    appState.lists.push(newList);
-                    bins.push({ listId: newList.id, total: cost });
-                    item.listId = newList.id;
+                    const normalBins = [...bins].sort((a, b) => a.total - b.total);
+                    for (const bin of normalBins) {
+                        if (bin.total + cost <= MAX_YEN) {
+                            item.listId = bin.listId;
+                            bin.total += cost;
+                            placed = true;
+                            break;
+                        }
+                    }
+                }
+
+                // 3. 誰の7,500円枠にも入らない場合は未振り分けに戻す
+                if (!placed) {
+                    item.listId = '';
+                    overflowCount++;
                 }
             });
 
             saveStateToCloud();
-            showToast('7,500円以内に収まるよう自動振り分けしました！', 'success');
+            if (overflowCount > 0) {
+                showToast(`クーポン優先で振り分けました（上限超過の${overflowCount}件は未振り分けです）`, 'info');
+            } else {
+                showToast('クーポン優先＆7,500円以内で全員に振り分けました！', 'success');
+            }
         }
 
         // ==========================================
+
         // 7. バーコードスキャナー制御 (html5-qrcode)
         // ==========================================
         async function stopScanner() {
@@ -1437,6 +1625,17 @@ ${JSON.stringify(masterList)}`;
             // AI想定価格取得
             document.getElementById('btn-ai-estimate').onclick = estimatePriceWithAI;
 
+            // ユーザーマスタ追加
+            document.getElementById('btn-add-user-master').onclick = () => {
+                const input = document.getElementById('input-new-user-name');
+                const name = input.value.trim();
+                if (!name) return;
+                appState.lists.push({ id: generateId('user'), name });
+                input.value = '';
+                saveStateToCloud();
+                showToast(`ユーザー「${name}」を追加しました`, 'success');
+            };
+
             // 商品追加フォーム送信
             document.getElementById('form-add-item').onsubmit = async (e) => {
                 e.preventDefault();
@@ -1456,7 +1655,8 @@ ${JSON.stringify(masterList)}`;
                     name,
                     price,
                     qty,
-                    checked: false
+                    checked: false,
+                    couponUsers: []
                 });
 
                 // マスタにも未登録なら追加
