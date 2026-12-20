@@ -88,7 +88,21 @@
         <!-- タブ1: 買い物リスト                        -->
         <!-- ========================================== -->
         <section id="view-shopping" class="space-y-3 fade-in">
-            
+
+            <!-- 月別切り替えバー -->
+            <div class="bg-white rounded-2xl px-3 py-2 shadow-sm border border-slate-100 flex items-center justify-between">
+                <button id="btn-prev-month" class="p-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 active:scale-95 transition">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <div class="flex items-center gap-1.5">
+                    <i data-lucide="calendar" class="w-4 h-4 text-welcia-600"></i>
+                    <input type="month" id="input-active-month" class="text-sm font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
+                </div>
+                <button id="btn-next-month" class="p-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 active:scale-95 transition">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+
             <!-- アカウント（リストA, B, C...）切り替えタブ -->
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
                 <div id="list-tabs-container" class="flex items-center gap-1.5">
@@ -203,15 +217,21 @@
                     </div>
                 </div>
 
-                <!-- 画像アップロードエリア -->
-                <label class="mt-3 flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-welcia-300 bg-welcia-50/40 rounded-2xl cursor-pointer hover:bg-welcia-50 transition active:scale-[0.99]">
-                    <div class="flex flex-col items-center justify-center pt-4 pb-4 text-center px-4">
-                        <i data-lucide="camera" class="w-8 h-8 text-welcia-600 mb-2"></i>
-                        <p class="text-sm font-bold text-welcia-700">レシートを撮影 / 画像を選択</p>
-                        <p class="text-[11px] text-slate-500 mt-1">ウエルシアのレシート全体が写るように撮影してください</p>
-                    </div>
-                    <input id="receipt-file-input" type="file" accept="image/*" class="hidden" />
-                </label>
+                <!-- 画像アップロードエリア（カメラ撮影 / アルバム選択） -->
+                <div class="mt-3 grid grid-cols-2 gap-2.5">
+                    <label class="flex flex-col items-center justify-center py-5 px-2 border-2 border-dashed border-welcia-300 bg-welcia-50/50 rounded-2xl cursor-pointer hover:bg-welcia-50 transition active:scale-[0.98] text-center">
+                        <i data-lucide="camera" class="w-7 h-7 text-welcia-600 mb-1.5"></i>
+                        <span class="text-xs font-bold text-welcia-700">カメラで撮影</span>
+                        <span class="text-[10px] text-slate-500 mt-0.5">その場で撮る</span>
+                        <input id="receipt-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                    </label>
+                    <label class="flex flex-col items-center justify-center py-5 px-2 border-2 border-dashed border-slate-300 bg-slate-50 rounded-2xl cursor-pointer hover:bg-slate-100 transition active:scale-[0.98] text-center">
+                        <i data-lucide="image" class="w-7 h-7 text-slate-600 mb-1.5"></i>
+                        <span class="text-xs font-bold text-slate-700">画像を選択</span>
+                        <span class="text-[10px] text-slate-500 mt-0.5">アルバムから選ぶ</span>
+                        <input id="receipt-file-input" type="file" accept="image/*" class="hidden" />
+                    </label>
+                </div>
 
                 <!-- プレビュー＆解析ボタン -->
                 <div id="receipt-preview-area" class="hidden mt-3 space-y-3">
@@ -295,6 +315,39 @@
                 <div class="pt-2 border-t border-slate-100">
                     <button id="btn-create-new-room" class="w-full py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold rounded-xl transition">
                         新しい共有ルームを発行する
+                    </button>
+                </div>
+            </div>
+
+            <!-- API・クラウド設定（ブラウザ保存） -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-4">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-welcia-50 text-welcia-600 rounded-xl">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">API・クラウド設定</h2>
+                        <p class="text-xs text-slate-500">この端末のブラウザにのみ保存されます</p>
+                    </div>
+                </div>
+
+                <!-- Gemini APIキー -->
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-slate-700">Gemini APIキー（価格推定・レシート解析用）</label>
+                    <div class="flex gap-2">
+                        <input type="password" id="input-gemini-api-key" placeholder="AIzaSy..." class="flex-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                        <button id="btn-save-api-key" class="px-4 py-2.5 bg-welcia-600 hover:bg-welcia-700 active:scale-95 text-white text-xs font-bold rounded-xl transition">
+                            保存
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Firebase設定（任意：外部ホスティング用） -->
+                <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                    <label class="block text-xs font-bold text-slate-700">Firebase設定 JSON（単体運用時のクラウド同期用・任意）</label>
+                    <textarea id="input-firebase-config" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-mono focus:outline-none focus:ring-2 focus:ring-welcia-500"></textarea>
+                    <button id="btn-save-firebase-config" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-bold rounded-xl transition">
+                        Firebase設定を保存して再接続
                     </button>
                 </div>
             </div>
@@ -456,6 +509,16 @@
         let currentRoomId = generateRoomId();
         let activeListId = 'list-a';
         let activeTab = 'shopping';
+        let activeMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+
+        function getGeminiApiKey() {
+            return localStorage.getItem('welkatsu_gemini_api_key') || apiKey || '';
+        }
+
+        function getItemMonth(item) {
+            return item.month || activeMonth;
+        }
+
         let html5QrCode = null;
         let isScannerRunning = false;
         let receiptBase64 = null;
@@ -555,13 +618,20 @@
         // ==========================================
         async function initFirebase() {
             try {
-                if (typeof __firebase_config === 'undefined') {
+                const savedFbConfig = localStorage.getItem('welkatsu_firebase_config');
+                let firebaseConfig = null;
+                if (typeof __firebase_config !== 'undefined') {
+                    firebaseConfig = JSON.parse(__firebase_config);
+                } else if (savedFbConfig) {
+                    firebaseConfig = JSON.parse(savedFbConfig);
+                }
+                if (!firebaseConfig) {
                     console.warn('Firebase config not found. Running in local-only mode.');
-                    updateSyncUI(false, 'オフライン');
+                    updateSyncUI(false, 'オフライン（設定タブでFirebase登録可）');
                     renderAll();
                     return;
                 }
-                const firebaseConfig = JSON.parse(__firebase_config);
+
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
@@ -664,7 +734,12 @@
         // 4. Gemini API 呼び出し（指数バックオフ付き）
         // ==========================================
         async function fetchGeminiWithRetry(payload, maxRetries = 3) {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const key = getGeminiApiKey();
+            if (!key) {
+                throw new Error('Gemini APIキーが未設定です。「共有設定」タブからAPIキーを保存してください。');
+            }
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${key}`;
+
             for (let attempt = 0; attempt < maxRetries; attempt++) {
                 try {
                     const response = await fetch(url, {
@@ -846,6 +921,8 @@
         // 5. レンダリング関数
         // ==========================================
         function renderAll() {
+            const monthInput = document.getElementById('input-active-month');
+            if (monthInput) monthInput.value = activeMonth;
             renderListTabs();
             renderDashboard();
             renderShoppingItems();
@@ -860,7 +937,7 @@
             selectEl.innerHTML = '';
 
             appState.lists.forEach(list => {
-                const listItems = appState.items.filter(i => i.listId === list.id);
+                const listItems = appState.items.filter(i => i.listId === list.id && getItemMonth(i) === activeMonth);
                 const total = listItems.reduce((sum, i) => sum + (i.price * i.qty), 0);
                 const isOver = total > MAX_YEN;
                 const isActive = list.id === activeListId;
@@ -896,7 +973,7 @@
 
             document.getElementById('current-list-title').textContent = currentList.name;
 
-            const items = appState.items.filter(i => i.listId === currentList.id);
+            const items = appState.items.filter(i => i.listId === currentList.id && getItemMonth(i) === activeMonth);
             const totalYen = items.reduce((sum, i) => sum + (i.price * i.qty), 0);
             const neededPt = Math.ceil(totalYen / 1.5);
             const savings = totalYen - neededPt;
@@ -930,13 +1007,13 @@
 
         function renderShoppingItems() {
             const container = document.getElementById('shopping-items-container');
-            const items = appState.items.filter(i => i.listId === activeListId);
+            const items = appState.items.filter(i => i.listId === activeListId && getItemMonth(i) === activeMonth);
 
             if (items.length === 0) {
                 container.innerHTML = `
                     <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-200">
                         <i data-lucide="shopping-basket" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
-                        <p class="text-sm font-bold text-slate-500">このリストにはまだ商品がありません</p>
+                        <p class="text-sm font-bold text-slate-500">${escapeHtml(activeMonth)} の商品がありません</p>
                         <p class="text-xs text-slate-400 mt-1">右下の「商品を追加」または「商品マスタ」から追加してください</p>
                     </div>
                 `;
@@ -1039,7 +1116,7 @@
             container.innerHTML = '';
             filtered.forEach(m => {
                 const row = document.createElement('div');
-                row.className = 'bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-3';
+                row.className = 'bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-2';
                 row.innerHTML = `
                     <div class="min-w-0 flex-1">
                         <h4 class="font-bold text-sm text-slate-800 truncate">${escapeHtml(m.name)}</h4>
@@ -1049,15 +1126,21 @@
                             <span class="text-slate-400">更新: ${escapeHtml(m.updatedAt || '-')}</span>
                         </div>
                     </div>
-                    <button class="btn-add-from-master shrink-0 px-3 py-2 bg-welcia-50 hover:bg-welcia-100 active:scale-95 text-welcia-700 font-bold text-xs rounded-xl flex items-center gap-1 transition">
-                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                        <span>リストへ</span>
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button class="btn-add-from-master px-3 py-2 bg-welcia-50 hover:bg-welcia-100 active:scale-95 text-welcia-700 font-bold text-xs rounded-xl flex items-center gap-1 transition">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>リストへ</span>
+                        </button>
+                        <button class="btn-delete-master p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition" title="マスタから削除">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
                 `;
                 row.querySelector('.btn-add-from-master').onclick = () => {
                     appState.items.push({
                         id: generateId('item'),
                         listId: activeListId,
+                        month: activeMonth,
                         jan: m.jan || '',
                         name: m.name,
                         price: m.price,
@@ -1065,7 +1148,19 @@
                         checked: false
                     });
                     saveStateToCloud();
-                    showToast(`「${m.name}」を追加しました`, 'success');
+                    showToast(`「${m.name}」を${activeMonth}に追加しました`, 'success');
+                };
+                row.querySelector('.btn-delete-master').onclick = async () => {
+                    const ok = await showDialog({
+                        title: 'マスタから削除',
+                        message: `「${m.name}」を商品マスタから削除しますか？`,
+                        okText: '削除する'
+                    });
+                    if (ok) {
+                        appState.master = appState.master.filter(item => item !== m);
+                        saveStateToCloud();
+                        showToast('マスタから削除しました', 'info');
+                    }
                 };
                 container.appendChild(row);
             });
@@ -1117,13 +1212,15 @@
         // 6. 自動振り分け（7,500円以内に最適化）
         // ==========================================
         function autoDistributeItems() {
-            if (appState.items.length === 0) {
-                showToast('振り分ける商品がありません', 'info');
+            const monthItems = appState.items.filter(i => getItemMonth(i) === activeMonth);
+            if (monthItems.length === 0) {
+                showToast('この月に振り分ける商品がありません', 'info');
                 return;
             }
 
             // 金額の大きい順にソート（First-Fit Decreasing）
-            const sorted = [...appState.items].sort((a, b) => (b.price * b.qty) - (a.price * a.qty));
+            const sorted = [...monthItems].sort((a, b) => (b.price * b.qty) - (a.price * a.qty));
+
             const bins = appState.lists.map(l => ({ listId: l.id, total: 0 }));
 
             const labelLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -1329,6 +1426,7 @@
                 appState.items.push({
                     id: generateId('item'),
                     listId,
+                    month: activeMonth,
                     jan,
                     name,
                     price,
@@ -1352,8 +1450,51 @@
             // マスタ検索
             document.getElementById('master-search-input').oninput = renderMasterItems;
 
-            // レシート画像選択
-            document.getElementById('receipt-file-input').onchange = (e) => {
+            // 月別切り替えイベント
+            const shiftMonth = (delta) => {
+                const [y, m] = activeMonth.split('-').map(Number);
+                const d = new Date(y, m - 1 + delta, 1);
+                activeMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                renderAll();
+            };
+            document.getElementById('btn-prev-month').onclick = () => shiftMonth(-1);
+            document.getElementById('btn-next-month').onclick = () => shiftMonth(1);
+            document.getElementById('input-active-month').onchange = (e) => {
+                if (e.target.value) {
+                    activeMonth = e.target.value;
+                    renderAll();
+                }
+            };
+
+            // APIキー・Firebase設定の初期値セット＆保存
+            document.getElementById('input-gemini-api-key').value = localStorage.getItem('welkatsu_gemini_api_key') || '';
+            document.getElementById('input-firebase-config').value = localStorage.getItem('welkatsu_firebase_config') || '';
+
+            document.getElementById('btn-save-api-key').onclick = () => {
+                const val = document.getElementById('input-gemini-api-key').value.trim();
+                localStorage.setItem('welkatsu_gemini_api_key', val);
+                showToast(val ? 'Gemini APIキーを保存しました' : 'APIキーをクリアしました', 'success');
+            };
+
+            document.getElementById('btn-save-firebase-config').onclick = () => {
+                const raw = document.getElementById('input-firebase-config').value.trim();
+                if (!raw) {
+                    localStorage.removeItem('welkatsu_firebase_config');
+                    showToast('Firebase設定をクリアしました', 'info');
+                    return;
+                }
+                try {
+                    JSON.parse(raw);
+                    localStorage.setItem('welkatsu_firebase_config', raw);
+                    showToast('Firebase設定を保存しました。再読み込みします...', 'success');
+                    setTimeout(() => location.reload(), 800);
+                } catch {
+                    showToast('JSONの形式が正しくありません', 'error');
+                }
+            };
+
+            // レシート画像選択（カメラ＆アルバム共通）
+            const handleReceiptFile = (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 receiptMimeType = file.type || 'image/jpeg';
@@ -1368,6 +1509,8 @@
                 };
                 reader.readAsDataURL(file);
             };
+            document.getElementById('receipt-camera-input').onchange = handleReceiptFile;
+            document.getElementById('receipt-file-input').onchange = handleReceiptFile;
 
             // レシート解析実行
             document.getElementById('btn-analyze-receipt').onclick = analyzeReceiptWithAI;
