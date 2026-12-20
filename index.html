@@ -523,7 +523,12 @@
             ]
         };
 
-        let currentRoomId = generateRoomId();
+        let currentRoomId = localStorage.getItem('welkatsu_room_id') || generateRoomId();
+        try {
+            const savedState = localStorage.getItem('welkatsu_local_state');
+            if (savedState) appState = JSON.parse(savedState);
+        } catch (e) { console.warn('Local state load failed', e); }
+
         let activeListId = 'all'; // 'all' = 買うものリスト（全体）
 
         let activeTab = 'shopping';
@@ -654,15 +659,19 @@
                 auth = getAuth(app);
                 db = getFirestore(app);
 
-                // RULE 3: Auth Before Queries
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
+                // 匿名認証を試行（未有効でもFirestoreのルール次第で続行できるようにする）
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    currentUser = auth.currentUser;
+                } catch (authErr) {
+                    console.warn('Auth skipped:', authErr.code || authErr.message);
                 }
-                currentUser = auth.currentUser;
 
-                // URLハッシュにルームIDがあればそれを使う
+                // URLハッシュ ＞ 保存済みルームID の順で採用
                 const hashRoom = window.location.hash.replace('#', '').trim().toUpperCase();
                 if (hashRoom && hashRoom.length >= 4) {
                     currentRoomId = hashRoom;
@@ -672,6 +681,7 @@
             } catch (error) {
                 console.error('Firebase init error:', error);
                 updateSyncUI(false, '接続エラー');
+                showToast(`Firebase接続エラー: ${error.code || error.message}`, 'error');
                 renderAll();
             }
         }
@@ -697,14 +707,18 @@
         }
 
         function connectToRoom(roomId) {
-            if (!db || !currentUser) return;
+            currentRoomId = roomId.toUpperCase();
+            localStorage.setItem('welkatsu_room_id', currentRoomId);
+            window.location.hash = currentRoomId;
+
+            if (!db) {
+                renderAll();
+                return;
+            }
             if (unsubscribeRoom) unsubscribeRoom();
 
-            currentRoomId = roomId.toUpperCase();
-            window.location.hash = currentRoomId;
             updateSyncUI(false, '同期中...');
 
-            // RULE 1: Strict Path (/artifacts/{appId}/public/data/{collectionName}/{docId})
             const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'welkatsu_rooms', currentRoomId);
 
             unsubscribeRoom = onSnapshot(roomRef, (snap) => {
@@ -715,25 +729,28 @@
                         items: Array.isArray(data.items) ? data.items : [],
                         master: Array.isArray(data.master) ? data.master : []
                     };
+                    localStorage.setItem('welkatsu_local_state', JSON.stringify(appState));
                     if (activeListId !== 'all' && !appState.lists.some(l => l.id === activeListId)) {
                         activeListId = 'all';
                     }
-
                     updateSyncUI(true, '接続済み');
                     renderAll();
                 } else {
-                    // 新規ルームの場合は現在の初期データを保存
+                    // 新規ルームの場合は現在のデータを保存
                     saveStateToCloud();
                 }
             }, (error) => {
                 console.error('Firestore onSnapshot error:', error);
-                updateSyncUI(false, '同期エラー');
+                updateSyncUI(false, '権限/同期エラー');
+                showToast(`同期エラー: ${error.code || error.message}`, 'error');
             });
         }
 
         async function saveStateToCloud() {
+            // まずローカルに確実に保存
+            localStorage.setItem('welkatsu_local_state', JSON.stringify(appState));
             renderAll();
-            if (!db || !currentUser) return;
+            if (!db) return;
             try {
                 const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'welkatsu_rooms', currentRoomId);
                 await setDoc(roomRef, {
@@ -745,11 +762,13 @@
                 updateSyncUI(true, '接続済み');
             } catch (error) {
                 console.error('Save error:', error);
-                showToast('クラウド保存に失敗しました', 'error');
+                updateSyncUI(false, '保存エラー');
+                showToast(`クラウド保存失敗: ${error.code || error.message}`, 'error');
             }
         }
 
         // ==========================================
+
         // 4. Gemini API 呼び出し（指数バックオフ付き）
         // ==========================================
         async function fetchGeminiWithRetry(payload, maxRetries = 3) {
