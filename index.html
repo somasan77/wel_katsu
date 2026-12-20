@@ -500,6 +500,16 @@
         const MAX_PT = 5000;
         const apiKey = ""; // Canvas環境で自動注入されます
 
+        // 外部ホスティング用のFirebase設定（Firebaseコンソールの { ... } の中身をそのまま貼り付け）
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyD1sjqjoLcNAiCNlCc0hbmC9coUIu3kqQQ",
+            authDomain: "bookmarklet-vault.firebaseapp.com",
+            projectId: "bookmarklet-vault",
+            storageBucket: "bookmarklet-vault.firebasestorage.app",
+            messagingSenderId: "551076554481",
+            appId: "1:551076554481:web:db34b952568d268de6eb50"
+        };
+
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-welkatsu-app';
         let db = null;
         let auth = null;
@@ -646,7 +656,14 @@
                 if (typeof __firebase_config !== 'undefined') {
                     firebaseConfig = JSON.parse(__firebase_config);
                 } else if (savedFbConfig) {
-                    firebaseConfig = JSON.parse(savedFbConfig);
+                    try {
+                        firebaseConfig = JSON.parse(savedFbConfig);
+                    } catch (e) {
+                        console.warn('Saved Firebase config parse failed, falling back to default:', e);
+                    }
+                }
+                if (!firebaseConfig && DEFAULT_FIREBASE_CONFIG && DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.apiKey !== 'YOUR_API_KEY') {
+                    firebaseConfig = DEFAULT_FIREBASE_CONFIG;
                 }
                 if (!firebaseConfig) {
                     console.warn('Firebase config not found. Running in local-only mode.');
@@ -654,6 +671,7 @@
                     renderAll();
                     return;
                 }
+
 
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
@@ -1840,3 +1858,5 @@ ${JSON.stringify(masterList)}`;
     </script>
 </body>
 </html>
+```
+わ
