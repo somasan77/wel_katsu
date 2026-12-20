@@ -1,0 +1,1447 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ウエル活サポート | 5,000pt最適化＆共有アプリ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html5-qrcode (バーコードスキャン用) -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        welcia: {
+                            50: '#eef7ff',
+                            100: '#d9ecff',
+                            500: '#0073d1',
+                            600: '#005BAC',
+                            700: '#00488a',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 84px; /* 下部ナビゲーション分の余白 */
+        }
+        /* スクロールバー非表示（タブ用） */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* バーコードリーダーのビデオ枠調整 */
+        #reader video {
+            border-radius: 0.75rem;
+            object-fit: cover;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen select-none">
+
+    <!-- トップヘッダー -->
+    <header class="bg-welcia-600 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-white/20 p-1.5 rounded-lg">
+                    <i data-lucide="shopping-bag" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base leading-tight tracking-tight">ウエル活サポート</h1>
+                    <p class="text-[10px] text-welcia-100 font-medium">毎月20日 5,000pt (7,500円) 最適化</p>
+                </div>
+            </div>
+            <button id="header-room-btn" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:bg-white/30 px-2.5 py-1.5 rounded-full text-xs font-medium transition">
+                <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+                <span id="header-room-id">接続中...</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツエリア -->
+    <main class="max-w-lg mx-auto px-3 pt-3">
+
+        <!-- ========================================== -->
+        <!-- タブ1: 買い物リスト                        -->
+        <!-- ========================================== -->
+        <section id="view-shopping" class="space-y-3 fade-in">
+            
+            <!-- アカウント（リストA, B, C...）切り替えタブ -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                <div id="list-tabs-container" class="flex items-center gap-1.5">
+                    <!-- JSで動的生成 -->
+                </div>
+                <button id="btn-add-list" class="shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-white border border-dashed border-slate-300 text-slate-600 text-xs font-semibold hover:bg-slate-50 active:scale-95 transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>追加</span>
+                </button>
+            </div>
+
+            <!-- 5,000pt (7,500円) 上限管理ダッシュボード -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <h2 id="current-list-title" class="font-bold text-slate-800 text-base">リストA (自分)</h2>
+                        <button id="btn-edit-list-name" class="p-1 text-slate-400 hover:text-welcia-600 rounded-lg transition" title="リスト名を変更">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <span id="savings-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-100">
+                        <i data-lucide="sparkles" class="w-3 h-3"></i>
+                        <span>お得額 ¥0</span>
+                    </span>
+                </div>
+
+                <!-- 金額とポイント表示 -->
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                        <div class="text-[11px] text-slate-500 font-medium mb-0.5">合計金額（税込）</div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dash-total-yen" class="text-xl font-bold text-slate-800">¥0</span>
+                            <span class="text-xs text-slate-400 font-medium">/ ¥7,500</span>
+                        </div>
+                    </div>
+                    <div class="bg-welcia-50/70 rounded-xl p-2.5 border border-welcia-100/80">
+                        <div class="text-[11px] text-welcia-700 font-medium mb-0.5">必要WAON POINT</div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dash-total-pt" class="text-xl font-bold text-welcia-600">0</span>
+                            <span class="text-xs text-welcia-600/70 font-medium">pt / 5,000pt</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- プログレスバー -->
+                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden mb-2">
+                    <div id="dash-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+
+                <!-- 残り金額 / 超過警告メッセージ -->
+                <div id="dash-status-msg" class="text-xs font-semibold flex items-center justify-between text-emerald-700">
+                    <span>あと ¥7,500 購入可能</span>
+                    <span id="dash-percent">0%</span>
+                </div>
+            </div>
+
+            <!-- アクションバー（自動振り分け＆リスト削除） -->
+            <div class="flex items-center justify-between gap-2">
+                <button id="btn-auto-distribute" class="flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white py-2.5 px-3 rounded-xl text-xs font-bold shadow-sm transition">
+                    <i data-lucide="wand-2" class="w-4 h-4"></i>
+                    <span>全商品を7,500円以内に自動振り分け</span>
+                </button>
+                <button id="btn-delete-list" class="shrink-0 p-2.5 bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 rounded-xl transition" title="このリストを削除">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- 商品リスト -->
+            <div id="shopping-items-container" class="space-y-2.5 pb-16">
+                <!-- JSで動的生成 -->
+            </div>
+
+            <!-- 商品追加フローティングボタン -->
+            <button id="fab-add-item" class="fixed bottom-20 right-4 z-20 bg-welcia-600 hover:bg-welcia-700 active:scale-95 text-white rounded-full px-5 py-3.5 shadow-lg shadow-welcia-600/30 flex items-center gap-2 font-bold text-sm transition">
+                <i data-lucide="plus" class="w-5 h-5"></i>
+                <span>商品を追加</span>
+            </button>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- タブ2: 商品マスタ（よく買う商品）          -->
+        <!-- ========================================== -->
+        <section id="view-master" class="hidden space-y-3 fade-in">
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+                <h2 class="font-bold text-slate-800 text-sm mb-2 flex items-center gap-1.5">
+                    <i data-lucide="database" class="w-4 h-4 text-welcia-600"></i>
+                    <span>商品マスタ（過去購入・補正済み）</span>
+                </h2>
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="master-search-input" placeholder="商品名やJANコードで検索..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                </div>
+            </div>
+
+            <div id="master-items-container" class="space-y-2 pb-4">
+                <!-- JSで動的生成 -->
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- タブ3: レシート読込＆価格補正 (Gemini AI)  -->
+        <!-- ========================================== -->
+        <section id="view-receipt" class="hidden space-y-3 fade-in">
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="p-2 bg-welcia-50 text-welcia-600 rounded-xl">
+                        <i data-lucide="receipt" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">レシート読込＆価格補正</h2>
+                        <p class="text-xs text-slate-500">AIが実価格を読み取り、次回用にマスタを更新します</p>
+                    </div>
+                </div>
+
+                <!-- 画像アップロードエリア -->
+                <label class="mt-3 flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-welcia-300 bg-welcia-50/40 rounded-2xl cursor-pointer hover:bg-welcia-50 transition active:scale-[0.99]">
+                    <div class="flex flex-col items-center justify-center pt-4 pb-4 text-center px-4">
+                        <i data-lucide="camera" class="w-8 h-8 text-welcia-600 mb-2"></i>
+                        <p class="text-sm font-bold text-welcia-700">レシートを撮影 / 画像を選択</p>
+                        <p class="text-[11px] text-slate-500 mt-1">ウエルシアのレシート全体が写るように撮影してください</p>
+                    </div>
+                    <input id="receipt-file-input" type="file" accept="image/*" class="hidden" />
+                </label>
+
+                <!-- プレビュー＆解析ボタン -->
+                <div id="receipt-preview-area" class="hidden mt-3 space-y-3">
+                    <div class="relative rounded-xl overflow-hidden border border-slate-200 max-h-48 flex justify-center bg-slate-100">
+                        <img id="receipt-preview-img" src="" alt="レシートプレビュー" class="max-h-48 object-contain">
+                    </div>
+                    <button id="btn-analyze-receipt" class="w-full py-3 bg-welcia-600 hover:bg-welcia-700 active:scale-[0.98] text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        <span>AIでレシートを解析する</span>
+                    </button>
+                </div>
+
+                <!-- 解析中ローディング -->
+                <div id="receipt-loading" class="hidden mt-4 py-6 text-center space-y-2">
+                    <div class="w-8 h-8 border-4 border-welcia-200 border-t-welcia-600 rounded-full animate-spin mx-auto"></div>
+                    <p class="text-xs font-bold text-welcia-700">Gemini AIがレシートを読み取っています...</p>
+                </div>
+            </div>
+
+            <!-- 解析結果・照合リスト -->
+            <div id="receipt-result-area" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-800 text-sm">抽出結果と価格補正</h3>
+                    <span class="text-[11px] text-slate-500">単価をタップして修正可能</span>
+                </div>
+                <div id="receipt-items-list" class="space-y-2.5">
+                    <!-- JSで動的生成 -->
+                </div>
+                <button id="btn-apply-receipt" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    <span>価格を補正してマスタに保存</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- タブ4: 共有設定（クラウド同期）            -->
+        <!-- ========================================== -->
+        <section id="view-share" class="hidden space-y-3 fade-in">
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-4">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">二人でリアルタイム共有</h2>
+                        <p class="text-xs text-slate-500">同じ「共有ルームID」を入力するとデータが自動同期されます</p>
+                    </div>
+                </div>
+
+                <!-- 現在のルームID -->
+                <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+                    <div class="text-xs text-slate-500 font-medium mb-1">現在の共有ルームID（合言葉）</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <code id="share-current-room-id" class="text-lg font-bold text-welcia-700 tracking-wider select-all">------</code>
+                        <button id="btn-copy-room-id" class="px-3 py-2 bg-welcia-600 hover:bg-welcia-700 active:scale-95 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>IDをコピー</span>
+                        </button>
+                    </div>
+                    <div class="mt-2.5 pt-2.5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+                        <span>同期ステータス:</span>
+                        <span id="share-sync-status" class="font-bold text-emerald-600 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 接続済み
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 別のルームに参加 -->
+                <div class="space-y-2 pt-1">
+                    <label class="block text-xs font-bold text-slate-700">パートナーのルームIDを入力して参加</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="input-join-room-id" placeholder="例: WEL-8492" class="flex-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                        <button id="btn-join-room" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-bold rounded-xl transition">
+                            参加する
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 新しいルームを作成 -->
+                <div class="pt-2 border-t border-slate-100">
+                    <button id="btn-create-new-room" class="w-full py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold rounded-xl transition">
+                        新しい共有ルームを発行する
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 下部固定ナビゲーションバー                 -->
+    <!-- ========================================== -->
+    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 pb-safe">
+        <div class="max-w-lg mx-auto grid grid-cols-4 h-16">
+            <button data-tab="shopping" class="nav-btn flex flex-col items-center justify-center gap-1 text-welcia-600 font-bold">
+                <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                <span class="text-[10px]">買い物リスト</span>
+            </button>
+            <button data-tab="master" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium">
+                <i data-lucide="database" class="w-5 h-5"></i>
+                <span class="text-[10px]">商品マスタ</span>
+            </button>
+            <button data-tab="receipt" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium">
+                <i data-lucide="receipt" class="w-5 h-5"></i>
+                <span class="text-[10px]">レシート補正</span>
+            </button>
+            <button data-tab="share" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                <span class="text-[10px]">共有設定</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- モーダル: 商品追加・バーコード読取         -->
+    <!-- ========================================== -->
+    <div id="modal-add-item" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto space-y-4 fade-in">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-lg text-slate-800">商品を追加</h3>
+                <button id="btn-close-add-modal" class="p-2 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-500">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- バーコードスキャン領域 -->
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <button id="btn-toggle-scanner" type="button" class="flex-1 py-2.5 px-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+                        <span id="scanner-btn-text">カメラでバーコード読取</span>
+                    </button>
+                    <button id="btn-sample-jan" type="button" class="py-2.5 px-3 bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold transition" title="テスト用JANを入力">
+                        サンプルJAN
+                    </button>
+                </div>
+                <div id="scanner-container" class="hidden">
+                    <div id="reader" class="w-full overflow-hidden rounded-xl"></div>
+                </div>
+            </div>
+
+            <!-- 入力フォーム -->
+            <form id="form-add-item" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">JANコード（任意）</label>
+                    <input type="text" id="input-item-jan" inputmode="numeric" placeholder="例: 4901301394170" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">商品名 <span class="text-rose-500">*</span></label>
+                    <input type="text" id="input-item-name" required placeholder="例: アタックZERO 詰め替え 特大" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                </div>
+
+                <!-- AI想定価格取得ボタン -->
+                <button id="btn-ai-estimate" type="button" class="w-full py-2.5 px-3 bg-welcia-50 hover:bg-welcia-100 border border-welcia-200 text-welcia-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span id="ai-estimate-text">AIで想定販売価格・商品名を自動取得</span>
+                </button>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">想定価格（税込・円） <span class="text-rose-500">*</span></label>
+                        <input type="number" id="input-item-price" required min="1" placeholder="例: 658" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">数量</label>
+                        <input type="number" id="input-item-qty" required min="1" value="1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">追加先リスト</label>
+                    <select id="input-item-list" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-welcia-500">
+                        <!-- JSで動的生成 -->
+                    </select>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 bg-welcia-600 hover:bg-welcia-700 active:scale-[0.98] text-white font-bold rounded-xl text-sm shadow-md transition mt-2">
+                    リストに追加する
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- カスタム確認・入力モーダル                 -->
+    <!-- ========================================== -->
+    <div id="custom-dialog" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-xl fade-in">
+            <h3 id="dialog-title" class="font-bold text-base text-slate-800">確認</h3>
+            <p id="dialog-message" class="text-xs text-slate-600 leading-relaxed"></p>
+            <input type="text" id="dialog-input" class="hidden w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-welcia-500">
+            <div class="flex justify-end gap-2 pt-1">
+                <button id="dialog-cancel" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">キャンセル</button>
+                <button id="dialog-ok" class="px-4 py-2 rounded-xl bg-welcia-600 hover:bg-welcia-700 text-white text-xs font-bold transition">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm pointer-events-none space-y-2"></div>
+
+    <!-- ========================================== -->
+    <!-- JavaScript (Firebase + Gemini API + App)   -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. グローバル定数・状態管理
+        // ==========================================
+        const MAX_YEN = 7500;
+        const MAX_PT = 5000;
+        const apiKey = ""; // Canvas環境で自動注入されます
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-welkatsu-app';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeRoom = null;
+
+        // アプリの共有データ構造（Firestoreと同期）
+        let appState = {
+            lists: [
+                { id: 'list-a', name: 'リストA (自分)' },
+                { id: 'list-b', name: 'リストB (パートナー)' }
+            ],
+            items: [
+                { id: 'item-1', listId: 'list-a', jan: '4901301394170', name: 'アタックZERO 詰め替え 特大', price: 658, qty: 2, checked: false },
+                { id: 'item-2', listId: 'list-a', jan: '4902430884327', name: 'ジョイ 食器用洗剤 詰め替え', price: 328, qty: 1, checked: false }
+            ],
+            master: [
+                { jan: '4901301394170', name: 'アタックZERO 詰め替え 特大', price: 658, updatedAt: '2026-11-20' },
+                { jan: '4902430884327', name: 'ジョイ 食器用洗剤 詰め替え', price: 328, updatedAt: '2026-11-20' },
+                { jan: '4901750404550', name: 'スコッティ フラワーパック 3倍長持ち', price: 548, updatedAt: '2026-11-20' }
+            ]
+        };
+
+        let currentRoomId = generateRoomId();
+        let activeListId = 'list-a';
+        let activeTab = 'shopping';
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let receiptBase64 = null;
+        let receiptMimeType = 'image/jpeg';
+        let parsedReceiptItems = [];
+
+        // ==========================================
+        // 2. ユーティリティ関数
+        // ==========================================
+        function generateRoomId() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = 'WEL-';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function generateId(prefix = 'id') {
+            return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
+            toast.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-center text-center fade-in`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        function showDialog({ title, message, showInput = false, defaultValue = '', okText = 'OK' }) {
+            return new Promise((resolve) => {
+                const dialog = document.getElementById('custom-dialog');
+                const titleEl = document.getElementById('dialog-title');
+                const msgEl = document.getElementById('dialog-message');
+                const inputEl = document.getElementById('dialog-input');
+                const btnOk = document.getElementById('dialog-ok');
+                const btnCancel = document.getElementById('dialog-cancel');
+
+                titleEl.textContent = title;
+                msgEl.textContent = message;
+                btnOk.textContent = okText;
+
+                if (showInput) {
+                    inputEl.classList.remove('hidden');
+                    inputEl.value = defaultValue;
+                    setTimeout(() => inputEl.focus(), 50);
+                } else {
+                    inputEl.classList.add('hidden');
+                }
+
+                dialog.classList.remove('hidden');
+
+                const cleanup = (result) => {
+                    dialog.classList.add('hidden');
+                    btnOk.onclick = null;
+                    btnCancel.onclick = null;
+                    resolve(result);
+                };
+
+                btnOk.onclick = () => cleanup(showInput ? inputEl.value.trim() : true);
+                btnCancel.onclick = () => cleanup(null);
+            });
+        }
+
+        function copyTextFallback(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('ルームIDをコピーしました！', 'success');
+            } catch (err) {
+                showToast('コピーに失敗しました', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, (m) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // ==========================================
+        // 3. Firebase 初期化 ＆ リアルタイム同期
+        // ==========================================
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    console.warn('Firebase config not found. Running in local-only mode.');
+                    updateSyncUI(false, 'オフライン');
+                    renderAll();
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // RULE 3: Auth Before Queries
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+
+                // URLハッシュにルームIDがあればそれを使う
+                const hashRoom = window.location.hash.replace('#', '').trim().toUpperCase();
+                if (hashRoom && hashRoom.length >= 4) {
+                    currentRoomId = hashRoom;
+                }
+
+                connectToRoom(currentRoomId);
+            } catch (error) {
+                console.error('Firebase init error:', error);
+                updateSyncUI(false, '接続エラー');
+                renderAll();
+            }
+        }
+
+        function updateSyncUI(connected, label) {
+            const dot = document.getElementById('sync-dot');
+            const headerId = document.getElementById('header-room-id');
+            const shareId = document.getElementById('share-current-room-id');
+            const shareStatus = document.getElementById('share-sync-status');
+
+            headerId.textContent = currentRoomId;
+            shareId.textContent = currentRoomId;
+
+            if (connected) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                shareStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> リアルタイム同期中`;
+                shareStatus.className = 'font-bold text-emerald-600 flex items-center gap-1';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-300';
+                shareStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> ${escapeHtml(label)}`;
+                shareStatus.className = 'font-bold text-amber-600 flex items-center gap-1';
+            }
+        }
+
+        function connectToRoom(roomId) {
+            if (!db || !currentUser) return;
+            if (unsubscribeRoom) unsubscribeRoom();
+
+            currentRoomId = roomId.toUpperCase();
+            window.location.hash = currentRoomId;
+            updateSyncUI(false, '同期中...');
+
+            // RULE 1: Strict Path (/artifacts/{appId}/public/data/{collectionName}/{docId})
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'welkatsu_rooms', currentRoomId);
+
+            unsubscribeRoom = onSnapshot(roomRef, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data();
+                    appState = {
+                        lists: Array.isArray(data.lists) && data.lists.length > 0 ? data.lists : appState.lists,
+                        items: Array.isArray(data.items) ? data.items : [],
+                        master: Array.isArray(data.master) ? data.master : []
+                    };
+                    if (!appState.lists.some(l => l.id === activeListId)) {
+                        activeListId = appState.lists[0].id;
+                    }
+                    updateSyncUI(true, '接続済み');
+                    renderAll();
+                } else {
+                    // 新規ルームの場合は現在の初期データを保存
+                    saveStateToCloud();
+                }
+            }, (error) => {
+                console.error('Firestore onSnapshot error:', error);
+                updateSyncUI(false, '同期エラー');
+            });
+        }
+
+        async function saveStateToCloud() {
+            renderAll();
+            if (!db || !currentUser) return;
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'welkatsu_rooms', currentRoomId);
+                await setDoc(roomRef, {
+                    lists: appState.lists,
+                    items: appState.items,
+                    master: appState.master,
+                    updatedAt: new Date().toISOString()
+                });
+                updateSyncUI(true, '接続済み');
+            } catch (error) {
+                console.error('Save error:', error);
+                showToast('クラウド保存に失敗しました', 'error');
+            }
+        }
+
+        // ==========================================
+        // 4. Gemini API 呼び出し（指数バックオフ付き）
+        // ==========================================
+        async function fetchGeminiWithRetry(payload, maxRetries = 3) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        if (response.status === 429 || response.status >= 500) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        const errData = await response.json();
+                        throw new Error(errData.error?.message || `HTTP ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (attempt === maxRetries - 1) throw err;
+                    await new Promise(r => setTimeout(r, Math.pow(2, attempt) * 1000));
+                }
+            }
+        }
+
+        // AI想定販売価格・商品情報の自動取得
+        async function estimatePriceWithAI() {
+            const nameInput = document.getElementById('input-item-name');
+            const janInput = document.getElementById('input-item-jan');
+            const priceInput = document.getElementById('input-item-price');
+            const btnText = document.getElementById('ai-estimate-text');
+            const btn = document.getElementById('btn-ai-estimate');
+
+            const queryName = nameInput.value.trim();
+            const queryJan = janInput.value.trim();
+
+            if (!queryName && !queryJan) {
+                showToast('商品名またはJANコードを入力してください', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btnText.textContent = 'AIが想定価格を調査中...';
+
+            try {
+                const prompt = `日本のドラッグストア（ウエルシア等）における以下の商品の一般的な想定販売価格（税込・日本円整数）と分かりやすい商品名を推定してください。\n商品名入力: ${queryName || '不明'}\nJANコード: ${queryJan || '不明'}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                productName: { type: "STRING", description: "推定される一般的な商品名" },
+                                estimatedPriceYen: { type: "INTEGER", description: "ドラッグストアでの税込想定価格（円）" }
+                            },
+                            required: ["productName", "estimatedPriceYen"]
+                        }
+                    }
+                };
+
+                const result = await fetchGeminiWithRetry(payload);
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error('AIからの応答が空でした');
+
+                const parsed = JSON.parse(text);
+                if (parsed.productName && !queryName) {
+                    nameInput.value = parsed.productName;
+                } else if (parsed.productName && queryJan && !queryName) {
+                    nameInput.value = parsed.productName;
+                }
+                if (parsed.estimatedPriceYen) {
+                    priceInput.value = parsed.estimatedPriceYen;
+                }
+                showToast(`想定価格 ¥${parsed.estimatedPriceYen.toLocaleString()} を取得しました`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('AI価格取得に失敗しました。手動で入力してください', 'error');
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = 'AIで想定販売価格・商品名を自動取得';
+            }
+        }
+
+        // AIレシート画像解析
+        async function analyzeReceiptWithAI() {
+            if (!receiptBase64) {
+                showToast('レシート画像を選択してください', 'error');
+                return;
+            }
+
+            const loadingEl = document.getElementById('receipt-loading');
+            const resultArea = document.getElementById('receipt-result-area');
+            const btnAnalyze = document.getElementById('btn-analyze-receipt');
+
+            loadingEl.classList.remove('hidden');
+            resultArea.classList.add('hidden');
+            btnAnalyze.disabled = true;
+
+            try {
+                const prompt = `このドラッグストア（ウエルシア等）のレシート画像から、購入された商品の一覧を抽出してください。
+各商品について「商品名」「1点あたりの税込単価（円・整数）」「数量（整数）」をJSON配列で返してください。
+合計金額、小計、消費税、ポイント利用、お釣り、レジ袋などの行は除外し、純粋な商品のみを抽出してください。`;
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            {
+                                inlineData: {
+                                    mimeType: receiptMimeType,
+                                    data: receiptBase64
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "ARRAY",
+                            items: {
+                                type: "OBJECT",
+                                properties: {
+                                    name: { type: "STRING", description: "レシート記載の商品名" },
+                                    unitPriceYen: { type: "INTEGER", description: "税込単価（円）" },
+                                    qty: { type: "INTEGER", description: "購入数量" }
+                                },
+                                required: ["name", "unitPriceYen", "qty"]
+                            }
+                        }
+                    }
+                };
+
+                const result = await fetchGeminiWithRetry(payload);
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error('レシートを解析できませんでした');
+
+                const extracted = JSON.parse(text);
+                if (!Array.isArray(extracted) || extracted.length === 0) {
+                    showToast('商品を検出できませんでした。別の画像でお試しください', 'error');
+                    return;
+                }
+
+                // 現在の買い物リストやマスタと簡易照合
+                parsedReceiptItems = extracted.map((item, idx) => {
+                    const matchedList = appState.items.find(i =>
+                        i.name.includes(item.name.slice(0, 4)) || item.name.includes(i.name.slice(0, 4))
+                    );
+                    const matchedMaster = appState.master.find(m =>
+                        m.name.includes(item.name.slice(0, 4)) || item.name.includes(m.name.slice(0, 4))
+                    );
+                    const prevPrice = matchedList ? matchedList.price : (matchedMaster ? matchedMaster.price : null);
+
+                    return {
+                        id: idx,
+                        receiptName: item.name,
+                        actualPrice: item.unitPriceYen,
+                        qty: item.qty || 1,
+                        matchedItemId: matchedList ? matchedList.id : null,
+                        matchedName: matchedList ? matchedList.name : (matchedMaster ? matchedMaster.name : item.name),
+                        matchedJan: matchedList ? matchedList.jan : (matchedMaster ? matchedMaster.jan : ''),
+                        prevPrice: prevPrice,
+                        apply: true
+                    };
+                });
+
+                renderReceiptResults();
+                resultArea.classList.remove('hidden');
+                showToast(`${parsedReceiptItems.length}件の商品を読み取りました`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('レシート解析に失敗しました', 'error');
+            } finally {
+                loadingEl.classList.add('hidden');
+                btnAnalyze.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // 5. レンダリング関数
+        // ==========================================
+        function renderAll() {
+            renderListTabs();
+            renderDashboard();
+            renderShoppingItems();
+            renderMasterItems();
+            lucide.createIcons();
+        }
+
+        function renderListTabs() {
+            const container = document.getElementById('list-tabs-container');
+            const selectEl = document.getElementById('input-item-list');
+            container.innerHTML = '';
+            selectEl.innerHTML = '';
+
+            appState.lists.forEach(list => {
+                const listItems = appState.items.filter(i => i.listId === list.id);
+                const total = listItems.reduce((sum, i) => sum + (i.price * i.qty), 0);
+                const isOver = total > MAX_YEN;
+                const isActive = list.id === activeListId;
+
+                const btn = document.createElement('button');
+                btn.className = `shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
+                    isActive
+                        ? 'bg-welcia-600 text-white border-welcia-600 shadow-sm'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`;
+                btn.innerHTML = `
+                    <span>${escapeHtml(list.name)}</span>
+                    ${isOver ? '<span class="w-2 h-2 rounded-full bg-rose-400"></span>' : ''}
+                `;
+                btn.onclick = () => {
+                    activeListId = list.id;
+                    renderAll();
+                };
+                container.appendChild(btn);
+
+                // 追加モーダル用の選択肢
+                const opt = document.createElement('option');
+                opt.value = list.id;
+                opt.textContent = list.name;
+                if (isActive) opt.selected = true;
+                selectEl.appendChild(opt);
+            });
+        }
+
+        function renderDashboard() {
+            const currentList = appState.lists.find(l => l.id === activeListId) || appState.lists[0];
+            if (!currentList) return;
+
+            document.getElementById('current-list-title').textContent = currentList.name;
+
+            const items = appState.items.filter(i => i.listId === currentList.id);
+            const totalYen = items.reduce((sum, i) => sum + (i.price * i.qty), 0);
+            const neededPt = Math.ceil(totalYen / 1.5);
+            const savings = totalYen - neededPt;
+            const percent = Math.min(100, Math.round((totalYen / MAX_YEN) * 100));
+
+            document.getElementById('dash-total-yen').textContent = `¥${totalYen.toLocaleString()}`;
+            document.getElementById('dash-total-pt').textContent = neededPt.toLocaleString();
+            document.getElementById('savings-badge').innerHTML = `<i data-lucide="sparkles" class="w-3 h-3"></i><span>お得額 ¥${savings.toLocaleString()}</span>`;
+
+            const bar = document.getElementById('dash-progress-bar');
+            const statusMsg = document.getElementById('dash-status-msg');
+            bar.style.width = `${percent}%`;
+
+            if (totalYen > MAX_YEN) {
+                const over = totalYen - MAX_YEN;
+                bar.className = 'h-full bg-rose-500 rounded-full transition-all duration-300';
+                statusMsg.className = 'text-xs font-bold flex items-center justify-between text-rose-600';
+                statusMsg.innerHTML = `<span>⚠️ ¥${over.toLocaleString()} オーバー（別リストへ移動してください）</span><span>${Math.round((totalYen / MAX_YEN) * 100)}%</span>`;
+            } else if (totalYen >= MAX_YEN * 0.85) {
+                const remain = MAX_YEN - totalYen;
+                bar.className = 'h-full bg-amber-400 rounded-full transition-all duration-300';
+                statusMsg.className = 'text-xs font-bold flex items-center justify-between text-amber-700';
+                statusMsg.innerHTML = `<span>あと ¥${remain.toLocaleString()} 購入可能（上限間近！）</span><span>${percent}%</span>`;
+            } else {
+                const remain = MAX_YEN - totalYen;
+                bar.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+                statusMsg.className = 'text-xs font-semibold flex items-center justify-between text-emerald-700';
+                statusMsg.innerHTML = `<span>あと ¥${remain.toLocaleString()} 購入可能</span><span>${percent}%</span>`;
+            }
+        }
+
+        function renderShoppingItems() {
+            const container = document.getElementById('shopping-items-container');
+            const items = appState.items.filter(i => i.listId === activeListId);
+
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-200">
+                        <i data-lucide="shopping-basket" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                        <p class="text-sm font-bold text-slate-500">このリストにはまだ商品がありません</p>
+                        <p class="text-xs text-slate-400 mt-1">右下の「商品を追加」または「商品マスタ」から追加してください</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            items.forEach(item => {
+                const subtotal = item.price * item.qty;
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-2xl p-3.5 shadow-sm border transition ${item.checked ? 'border-emerald-200 bg-emerald-50/30 opacity-75' : 'border-slate-100'}`;
+
+                const listOptions = appState.lists.map(l =>
+                    `<option value="${l.id}" ${l.id === item.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`
+                ).join('');
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <button class="btn-toggle-check mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
+                            item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white'
+                        }">
+                            ${item.checked ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+                        </button>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-start justify-between gap-2">
+                                <h4 class="font-bold text-sm text-slate-800 leading-snug ${item.checked ? 'line-through text-slate-400' : ''}">${escapeHtml(item.name)}</h4>
+                                <span class="font-bold text-sm text-welcia-700 shrink-0">¥${subtotal.toLocaleString()}</span>
+                            </div>
+                            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
+                                <span>単価 ¥${item.price.toLocaleString()}</span>
+                                ${item.jan ? `<span class="font-mono">JAN: ${escapeHtml(item.jan)}</span>` : ''}
+                            </div>
+
+                            <!-- 操作バー -->
+                            <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                                <div class="flex items-center gap-1.5">
+                                    <button class="btn-qty-minus w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold active:scale-95">-</button>
+                                    <span class="w-6 text-center text-xs font-bold text-slate-800">${item.qty}</span>
+                                    <button class="btn-qty-plus w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold active:scale-95">+</button>
+                                </div>
+
+                                <div class="flex items-center gap-1.5">
+                                    <select class="select-move-list text-[11px] font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-600 focus:outline-none">
+                                        ${listOptions}
+                                    </select>
+                                    <button class="btn-delete-item p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                card.querySelector('.btn-toggle-check').onclick = () => {
+                    item.checked = !item.checked;
+                    saveStateToCloud();
+                };
+                card.querySelector('.btn-qty-minus').onclick = () => {
+                    if (item.qty > 1) {
+                        item.qty--;
+                        saveStateToCloud();
+                    }
+                };
+                card.querySelector('.btn-qty-plus').onclick = () => {
+                    item.qty++;
+                    saveStateToCloud();
+                };
+                card.querySelector('.select-move-list').onchange = (e) => {
+                    item.listId = e.target.value;
+                    saveStateToCloud();
+                    showToast('別リストへ移動しました', 'info');
+                };
+                card.querySelector('.btn-delete-item').onclick = () => {
+                    appState.items = appState.items.filter(i => i.id !== item.id);
+                    saveStateToCloud();
+                };
+
+                container.appendChild(card);
+            });
+        }
+
+        function renderMasterItems() {
+            const container = document.getElementById('master-items-container');
+            const query = document.getElementById('master-search-input').value.trim().toLowerCase();
+
+            const filtered = appState.master.filter(m =>
+                m.name.toLowerCase().includes(query) || (m.jan && m.jan.includes(query))
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-200">
+                        <p class="text-sm font-bold text-slate-500">該当するマスタ商品がありません</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            filtered.forEach(m => {
+                const row = document.createElement('div');
+                row.className = 'bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-3';
+                row.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <h4 class="font-bold text-sm text-slate-800 truncate">${escapeHtml(m.name)}</h4>
+                        <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                            <span class="font-bold text-welcia-600">¥${m.price.toLocaleString()}</span>
+                            ${m.jan ? `<span class="font-mono text-slate-400">${escapeHtml(m.jan)}</span>` : ''}
+                            <span class="text-slate-400">更新: ${escapeHtml(m.updatedAt || '-')}</span>
+                        </div>
+                    </div>
+                    <button class="btn-add-from-master shrink-0 px-3 py-2 bg-welcia-50 hover:bg-welcia-100 active:scale-95 text-welcia-700 font-bold text-xs rounded-xl flex items-center gap-1 transition">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>リストへ</span>
+                    </button>
+                `;
+                row.querySelector('.btn-add-from-master').onclick = () => {
+                    appState.items.push({
+                        id: generateId('item'),
+                        listId: activeListId,
+                        jan: m.jan || '',
+                        name: m.name,
+                        price: m.price,
+                        qty: 1,
+                        checked: false
+                    });
+                    saveStateToCloud();
+                    showToast(`「${m.name}」を追加しました`, 'success');
+                };
+                container.appendChild(row);
+            });
+        }
+
+        function renderReceiptResults() {
+            const container = document.getElementById('receipt-items-list');
+            container.innerHTML = '';
+
+            parsedReceiptItems.forEach((item, idx) => {
+                const diff = item.prevPrice !== null ? item.actualPrice - item.prevPrice : null;
+                const diffHtml = diff === null
+                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">新規マスタ</span>`
+                    : diff === 0
+                        ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">差額なし</span>`
+                        : `<span class="text-[10px] px-1.5 py-0.5 rounded ${diff > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'} font-bold">${diff > 0 ? '+' : ''}¥${diff}</span>`;
+
+                const row = document.createElement('div');
+                row.className = 'p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2';
+                row.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <label class="flex items-center gap-2 cursor-pointer flex-1">
+                            <input type="checkbox" class="receipt-check w-4 h-4 accent-welcia-600 rounded" ${item.apply ? 'checked' : ''}>
+                            <span class="text-xs font-bold text-slate-800">${escapeHtml(item.matchedName)}</span>
+                        </label>
+                        ${diffHtml}
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pl-6">
+                        <span class="text-[11px] text-slate-500">
+                            ${item.prevPrice !== null ? `想定 ¥${item.prevPrice} →` : '実価格:'}
+                        </span>
+                        <div class="flex items-center gap-1">
+                            <span class="text-xs font-bold text-slate-600">¥</span>
+                            <input type="number" class="receipt-price-input w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-bold text-right" value="${item.actualPrice}">
+                        </div>
+                    </div>
+                `;
+                row.querySelector('.receipt-check').onchange = (e) => {
+                    parsedReceiptItems[idx].apply = e.target.checked;
+                };
+                row.querySelector('.receipt-price-input').onchange = (e) => {
+                    parsedReceiptItems[idx].actualPrice = Math.max(1, parseInt(e.target.value, 10) || 0);
+                };
+                container.appendChild(row);
+            });
+        }
+
+        // ==========================================
+        // 6. 自動振り分け（7,500円以内に最適化）
+        // ==========================================
+        function autoDistributeItems() {
+            if (appState.items.length === 0) {
+                showToast('振り分ける商品がありません', 'info');
+                return;
+            }
+
+            // 金額の大きい順にソート（First-Fit Decreasing）
+            const sorted = [...appState.items].sort((a, b) => (b.price * b.qty) - (a.price * a.qty));
+            const bins = appState.lists.map(l => ({ listId: l.id, total: 0 }));
+
+            const labelLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+            sorted.forEach(item => {
+                const cost = item.price * item.qty;
+                let placed = false;
+
+                for (const bin of bins) {
+                    if (bin.total + cost <= MAX_YEN) {
+                        item.listId = bin.listId;
+                        bin.total += cost;
+                        placed = true;
+                        break;
+                    }
+                }
+
+                // どのリストにも入らない場合は新しいリストを自動作成
+                if (!placed) {
+                    const nextLetter = labelLetters[appState.lists.length] || (appState.lists.length + 1);
+                    const newList = { id: generateId('list'), name: `リスト${nextLetter}` };
+                    appState.lists.push(newList);
+                    bins.push({ listId: newList.id, total: cost });
+                    item.listId = newList.id;
+                }
+            });
+
+            saveStateToCloud();
+            showToast('7,500円以内に収まるよう自動振り分けしました！', 'success');
+        }
+
+        // ==========================================
+        // 7. バーコードスキャナー制御 (html5-qrcode)
+        // ==========================================
+        async function stopScanner() {
+            if (html5QrCode && isScannerRunning) {
+                try {
+                    await html5QrCode.stop();
+                } catch (e) { /* ignore */ }
+                isScannerRunning = false;
+            }
+            document.getElementById('scanner-container').classList.add('hidden');
+            document.getElementById('scanner-btn-text').textContent = 'カメラでバーコード読取';
+        }
+
+        async function toggleScanner() {
+            if (isScannerRunning) {
+                await stopScanner();
+                return;
+            }
+
+            const container = document.getElementById('scanner-container');
+            container.classList.remove('hidden');
+            document.getElementById('scanner-btn-text').textContent = 'カメラを停止';
+
+            try {
+                html5QrCode = new Html5Qrcode("reader");
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 240, height: 120 } },
+                    (decodedText) => {
+                        handleScannedJan(decodedText);
+                        stopScanner();
+                    },
+                    () => {}
+                );
+                isScannerRunning = true;
+            } catch (err) {
+                console.error(err);
+                showToast('カメラを起動できませんでした。手動またはサンプルJANをお使いください', 'error');
+                await stopScanner();
+            }
+        }
+
+        function handleScannedJan(jan) {
+            document.getElementById('input-item-jan').value = jan;
+            const found = appState.master.find(m => m.jan === jan);
+            if (found) {
+                document.getElementById('input-item-name').value = found.name;
+                document.getElementById('input-item-price').value = found.price;
+                showToast(`マスタから「${found.name}」を自動入力しました！`, 'success');
+            } else {
+                showToast(`JAN: ${jan} を読み取りました。「AIで想定価格を取得」も使えます`, 'info');
+            }
+        }
+
+        // ==========================================
+        // 8. イベントリスナー登録
+        // ==========================================
+        function setupEvents() {
+            // 下部ナビゲーション切り替え
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.onclick = () => {
+                    activeTab = btn.dataset.tab;
+                    document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+                    document.getElementById(`view-${activeTab}`).classList.remove('hidden');
+
+                    document.querySelectorAll('.nav-btn').forEach(b => {
+                        b.className = b.dataset.tab === activeTab
+                            ? 'nav-btn flex flex-col items-center justify-center gap-1 text-welcia-600 font-bold'
+                            : 'nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium';
+                    });
+                    lucide.createIcons();
+                };
+            });
+
+            // ヘッダーのルームIDタップで共有タブへ
+            document.getElementById('header-room-btn').onclick = () => {
+                document.querySelector('.nav-btn[data-tab="share"]').click();
+            };
+
+            // リスト追加
+            document.getElementById('btn-add-list').onclick = async () => {
+                const name = await showDialog({
+                    title: '新しいアカウント（リスト）を追加',
+                    message: 'リスト名を入力してください（例：リストC、家族用など）',
+                    showInput: true,
+                    defaultValue: `リスト${String.fromCharCode(65 + appState.lists.length)}`,
+                    okText: '追加する'
+                });
+                if (name) {
+                    const newList = { id: generateId('list'), name };
+                    appState.lists.push(newList);
+                    activeListId = newList.id;
+                    saveStateToCloud();
+                }
+            };
+
+            // リスト名変更
+            document.getElementById('btn-edit-list-name').onclick = async () => {
+                const current = appState.lists.find(l => l.id === activeListId);
+                if (!current) return;
+                const newName = await showDialog({
+                    title: 'リスト名を変更',
+                    message: '新しいリスト名を入力してください',
+                    showInput: true,
+                    defaultValue: current.name,
+                    okText: '変更する'
+                });
+                if (newName) {
+                    current.name = newName;
+                    saveStateToCloud();
+                }
+            };
+
+            // リスト削除
+            document.getElementById('btn-delete-list').onclick = async () => {
+                if (appState.lists.length <= 1) {
+                    showToast('最後のリストは削除できません', 'error');
+                    return;
+                }
+                const current = appState.lists.find(l => l.id === activeListId);
+                const ok = await showDialog({
+                    title: 'リストを削除',
+                    message: `「${current.name}」と、その中の商品をすべて削除しますか？`,
+                    okText: '削除する'
+                });
+                if (ok) {
+                    appState.lists = appState.lists.filter(l => l.id !== activeListId);
+                    appState.items = appState.items.filter(i => i.listId !== activeListId);
+                    activeListId = appState.lists[0].id;
+                    saveStateToCloud();
+                }
+            };
+
+            // 自動振り分け
+            document.getElementById('btn-auto-distribute').onclick = autoDistributeItems;
+
+            // 商品追加モーダル開閉
+            const modalAdd = document.getElementById('modal-add-item');
+            document.getElementById('fab-add-item').onclick = () => {
+                document.getElementById('form-add-item').reset();
+                document.getElementById('input-item-list').value = activeListId;
+                modalAdd.classList.remove('hidden');
+            };
+            document.getElementById('btn-close-add-modal').onclick = async () => {
+                await stopScanner();
+                modalAdd.classList.add('hidden');
+            };
+
+            // バーコード＆サンプルJAN
+            document.getElementById('btn-toggle-scanner').onclick = toggleScanner;
+            document.getElementById('btn-sample-jan').onclick = () => {
+                const samples = ['4901301394170', '4901750404550', '4902430884327'];
+                const pick = samples[Math.floor(Math.random() * samples.length)];
+                handleScannedJan(pick);
+            };
+
+            // AI想定価格取得
+            document.getElementById('btn-ai-estimate').onclick = estimatePriceWithAI;
+
+            // 商品追加フォーム送信
+            document.getElementById('form-add-item').onsubmit = async (e) => {
+                e.preventDefault();
+                const jan = document.getElementById('input-item-jan').value.trim();
+                const name = document.getElementById('input-item-name').value.trim();
+                const price = parseInt(document.getElementById('input-item-price').value, 10) || 0;
+                const qty = parseInt(document.getElementById('input-item-qty').value, 10) || 1;
+                const listId = document.getElementById('input-item-list').value;
+
+                if (!name || price <= 0) return;
+
+                appState.items.push({
+                    id: generateId('item'),
+                    listId,
+                    jan,
+                    name,
+                    price,
+                    qty,
+                    checked: false
+                });
+
+                // マスタにも未登録なら追加
+                const today = new Date().toISOString().slice(0, 10);
+                const existingMaster = appState.master.find(m => (jan && m.jan === jan) || m.name === name);
+                if (!existingMaster) {
+                    appState.master.unshift({ jan, name, price, updatedAt: today });
+                }
+
+                await stopScanner();
+                modalAdd.classList.add('hidden');
+                saveStateToCloud();
+                showToast('商品を追加しました', 'success');
+            };
+
+            // マスタ検索
+            document.getElementById('master-search-input').oninput = renderMasterItems;
+
+            // レシート画像選択
+            document.getElementById('receipt-file-input').onchange = (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                receiptMimeType = file.type || 'image/jpeg';
+
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const dataUrl = ev.target.result;
+                    receiptBase64 = dataUrl.split(',')[1];
+                    document.getElementById('receipt-preview-img').src = dataUrl;
+                    document.getElementById('receipt-preview-area').classList.remove('hidden');
+                    document.getElementById('receipt-result-area').classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            };
+
+            // レシート解析実行
+            document.getElementById('btn-analyze-receipt').onclick = analyzeReceiptWithAI;
+
+            // レシート価格補正を適用
+            document.getElementById('btn-apply-receipt').onclick = () => {
+                const today = new Date().toISOString().slice(0, 10);
+                let updatedCount = 0;
+
+                parsedReceiptItems.forEach(r => {
+                    if (!r.apply) return;
+                    updatedCount++;
+
+                    // 買い物リストの価格更新
+                    if (r.matchedItemId) {
+                        const target = appState.items.find(i => i.id === r.matchedItemId);
+                        if (target) target.price = r.actualPrice;
+                    }
+
+                    // 商品マスタの更新または新規追加
+                    const mTarget = appState.master.find(m =>
+                        (r.matchedJan && m.jan === r.matchedJan) || m.name === r.matchedName
+                    );
+                    if (mTarget) {
+                        mTarget.price = r.actualPrice;
+                        mTarget.updatedAt = today;
+                    } else {
+                        appState.master.unshift({
+                            jan: r.matchedJan || '',
+                            name: r.matchedName,
+                            price: r.actualPrice,
+                            updatedAt: today
+                        });
+                    }
+                });
+
+                saveStateToCloud();
+                document.getElementById('receipt-result-area').classList.add('hidden');
+                showToast(`${updatedCount}件の価格を補正してマスタに保存しました！`, 'success');
+            };
+
+            // 共有設定：IDコピー、参加、新規発行
+            document.getElementById('btn-copy-room-id').onclick = () => copyTextFallback(currentRoomId);
+            document.getElementById('btn-join-room').onclick = () => {
+                const inputId = document.getElementById('input-join-room-id').value.trim().toUpperCase();
+                if (inputId.length < 4) {
+                    showToast('有効なルームIDを入力してください', 'error');
+                    return;
+                }
+                connectToRoom(inputId);
+                document.getElementById('input-join-room-id').value = '';
+                showToast(`ルーム「${inputId}」に接続しました`, 'success');
+            };
+            document.getElementById('btn-create-new-room').onclick = async () => {
+                const ok = await showDialog({
+                    title: '新しいルームを発行',
+                    message: '新しい共有ルームIDを発行して切り替えますか？',
+                    okText: '発行する'
+                });
+                if (ok) {
+                    const newId = generateRoomId();
+                    connectToRoom(newId);
+                    showToast(`新しいルーム「${newId}」を発行しました`, 'success');
+                }
+            };
+        }
+
+        // アプリ起動
+        window.onload = () => {
+            setupEvents();
+            lucide.createIcons();
+            initFirebase();
+        };
+    </script>
+</body>
+</html>
+```
